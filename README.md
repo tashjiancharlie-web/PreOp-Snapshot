@@ -1,12 +1,26 @@
-# SMART Patient App
+# Pre-Op Snapshot
 
-A patient-facing SMART on FHIR app for GitHub Pages. The patient opens the app, signs in against the SMART Health IT R4 sandbox, and the app reads their Patient resource.
+A clinician-facing SMART on FHIR app for GitHub Pages. It helps perioperative nurses check a patient's surgical readiness by pulling the information they would otherwise hunt for across EHR tabs into one view.
+
+## This version (Patient + Observation)
+
+- **Identity strip:** name, sex, birth date (spelled out), age.
+- **Review before surgery:** flagged labs with next steps, labs older than 30 days, labs not on file.
+- **Pre-op labs:** Hgb (718-7), K+ (2823-3 / 6298-4), glucose (2345-7 / 2339-0), INR (6301-6 / 34714-6), PT (5902-2), creatinine (2160-0 / 38483-4). Flags use the lab's own interpretation or reference range when sent, otherwise the app's adult review thresholds (only when the unit matches).
+- **Recent results:** height, blood pressure, HDL, LDL (course requirement).
+- **Allergies, active meds, conditions:** placeholder cards that say plainly they are not connected yet, so an empty card is never read as "none."
+
+Scope: `launch/patient openid fhirUser patient/Patient.read patient/Observation.read`
+
+Planned: AllergyIntolerance, MedicationRequest, Condition, and cross-resource flags (for example, INR plus an active anticoagulant).
+
+Synthetic sandbox data. For learning only, not for clinical decisions.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | App home and OAuth redirect target. Calls `FHIR.oauth2.ready()` and shows name, gender, birth date, and age. |
+| `index.html` | App home and OAuth redirect target. Calls `FHIR.oauth2.ready()`, reads the Patient and pre-op Observations, and renders the snapshot. |
 | `launch.html` | Patient standalone launch. Calls `FHIR.oauth2.authorize()`. |
 | `health.html` | Static hosting smoke check. |
 | `.nojekyll` | Serves the files as-is on GitHub Pages. |
