@@ -35,8 +35,8 @@
       // Public client. The sandbox does not require a registered secret.
       clientId: "my_web_app",
       // launch/patient asks the sandbox to pick the patient during sign-in.
-      // patient/Observation.read lets index.html read that patient's results.
-      scope: "launch/patient openid fhirUser patient/Patient.read patient/Observation.read",
+      // The patient/... scopes let index.html read only these five record types.
+      scope: "launch/patient openid fhirUser patient/Patient.read patient/Observation.read patient/AllergyIntolerance.read patient/MedicationRequest.read patient/Condition.read",
       // Must be this app's index.html. fhir-client turns the relative URL
       // into the full GitHub Pages URL before sending it.
       redirectUri: "index.html",

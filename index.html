@@ -83,8 +83,14 @@
       table.results td.date:empty { display: none; }
     }
 
-    .card.pending { background: transparent; border-style: dashed; color: var(--muted); }
-    .card.pending p { margin: 0; }
+    .stack { display: grid; gap: 1rem; align-content: start; }
+
+    /* Allergies, meds, conditions: name on the left, date on the right. */
+    ul.items { list-style: none; margin: 0; padding: 0; }
+    ul.items li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.75rem; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--line); }
+    ul.items li > span:first-child { flex: 1 1 12rem; }
+    ul.items li.flagged { background: var(--flag-bg); box-shadow: inset 4px 0 0 var(--flag-line); }
+    @media (min-width: 48rem) { ul.two-col { columns: 2; column-gap: 2rem; } ul.two-col li { break-inside: avoid; } }
 
     .note { color: var(--muted); font-size: 0.85rem; margin: 0.6rem 0 0; }
     .status { color: var(--muted); }
@@ -136,37 +142,46 @@
           <ul id="review-list"></ul>
         </section>
 
-        <section class="card" aria-labelledby="labs-heading">
-          <div class="card-head"><h2 id="labs-heading">Pre-op labs</h2><span class="badge">Observation</span></div>
-          <table class="results" id="labs-table" hidden>
-            <thead><tr><th scope="col">Test</th><th scope="col">Result</th><th scope="col">Resulted</th></tr></thead>
-            <tbody id="labs-body"></tbody>
-          </table>
-          <p id="labs-loading" class="status">Loading labs…</p>
-          <p class="note">Flags use this app's adult review thresholds unless the lab sent its own range. Results older than 30 days are marked.</p>
-        </section>
+        <div class="stack">
+          <section class="card" aria-labelledby="labs-heading">
+            <div class="card-head"><h2 id="labs-heading">Pre-op labs</h2><span class="badge">Observation</span></div>
+            <table class="results" id="labs-table" hidden>
+              <thead><tr><th scope="col">Test</th><th scope="col">Result</th><th scope="col">Resulted</th></tr></thead>
+              <tbody id="labs-body"></tbody>
+            </table>
+            <p id="labs-loading" class="status">Loading labs…</p>
+            <p class="note">Flags use this app's adult review thresholds unless the lab sent its own range. Results older than 30 days are marked.</p>
+          </section>
 
-        <section class="card" aria-labelledby="other-heading">
-          <div class="card-head"><h2 id="other-heading">Recent results</h2><span class="badge">Observation</span></div>
-          <table class="results" id="other-table" hidden>
-            <thead><tr><th scope="col">Result</th><th scope="col">Value</th><th scope="col">Resulted</th></tr></thead>
-            <tbody id="other-body"></tbody>
-          </table>
-          <p id="other-loading" class="status">Loading results…</p>
-        </section>
+          <section class="card" aria-labelledby="other-heading">
+            <div class="card-head"><h2 id="other-heading">Recent results</h2><span class="badge">Observation</span></div>
+            <table class="results" id="other-table" hidden>
+              <thead><tr><th scope="col">Result</th><th scope="col">Value</th><th scope="col">Resulted</th></tr></thead>
+              <tbody id="other-body"></tbody>
+            </table>
+            <p id="other-loading" class="status">Loading results…</p>
+          </section>
+        </div>
 
-        <!-- Not loaded this week. Says so plainly, so an empty card is never read as "none". -->
-        <section class="card pending" aria-labelledby="allergy-heading">
-          <div class="card-head"><h2 id="allergy-heading">Allergies</h2><span class="badge">AllergyIntolerance</span></div>
-          <p>Not connected in this version. Verify allergies in the EHR and with the patient.</p>
-        </section>
-        <section class="card pending" aria-labelledby="meds-heading">
-          <div class="card-head"><h2 id="meds-heading">Active meds</h2><span class="badge">MedicationRequest</span></div>
-          <p>Not connected in this version. Verify active medications, especially anticoagulants, in the EHR.</p>
-        </section>
-        <section class="card pending span-2" aria-labelledby="conditions-heading">
+        <div class="stack">
+          <section class="card" aria-labelledby="meds-heading">
+            <div class="card-head"><h2 id="meds-heading">Active meds</h2><span class="badge">MedicationRequest</span></div>
+            <ul id="meds-list" class="items"></ul>
+            <p id="meds-status" class="status">Loading medications…</p>
+            <p id="meds-note" class="note" hidden>Orders marked active in the record. Confirm with the patient what they still take and when they last took it.</p>
+          </section>
+
+          <section class="card" aria-labelledby="allergy-heading">
+            <div class="card-head"><h2 id="allergy-heading">Allergies</h2><span class="badge">AllergyIntolerance</span></div>
+            <ul id="allergy-list" class="items"></ul>
+            <p id="allergy-status" class="status">Loading allergies…</p>
+          </section>
+        </div>
+
+        <section class="card span-2" aria-labelledby="conditions-heading">
           <div class="card-head"><h2 id="conditions-heading">Conditions</h2><span class="badge">Condition</span></div>
-          <p>Not connected in this version. Review relevant history in the EHR.</p>
+          <ul id="conditions-list" class="items two-col"></ul>
+          <p id="conditions-status" class="status">Loading conditions…</p>
         </section>
       </div>
 
@@ -210,6 +225,15 @@
       { key: "bp", label: "Blood pressure", codes: ["85354-9", "8480-6", "8462-4"] },
       { key: "hdl", label: "HDL", codes: ["2085-9"] },
       { key: "ldl", label: "LDL", codes: ["13457-7"] }
+    ];
+
+    // Medicines that can raise bleeding risk, matched by name. This is a short
+    // teaching list, not a complete drug database.
+    var BLEEDING_MEDS = [
+      { type: "Anticoagulant", names: /warfarin|apixaban|rivaroxaban|dabigatran|edoxaban|heparin|enoxaparin|dalteparin|fondaparinux/i },
+      { type: "Antiplatelet", names: /clopidogrel|prasugrel|ticagrelor|aspirin|dipyridamole|cilostazol/i },
+      { type: "NSAID", names: /naproxen|ibuprofen|ketorolac|meloxicam|diclofenac|indomethacin|celecoxib/i },
+      { type: "Thrombolytic", names: /alteplase|tenecteplase|reteplase/i }
     ];
 
     var params = new URLSearchParams(location.search);
@@ -275,12 +299,13 @@
 
     // loadResults
     // Requests: one Observation search per row (6 pre-op labs + 4 course results),
-    // all for the signed-in patient only.
-    // Reads: the Observations each search returns.
-    // You should see: both tables filled in, a summary line, and the
+    // plus allergies, medications, and conditions, for the signed-in patient only.
+    // Reads: the resources each search returns.
+    // You should see: every card filled in, a summary line, and the
     // "Review before surgery" card listing anything flagged.
     function loadResults(client) {
       var patientId = client.patient.id;
+      var clinical = loadClinical(client, patientId);
       var allRows = LAB_ROWS.concat(OTHER_ROWS);
       var searches = allRows.map(function (row) {
         return searchObservations(client, patientId, row.codes)
@@ -297,19 +322,14 @@
         failed.forEach(function (r) { console.error(r.row.label, r.error); });
 
         if (failed.length === results.length) {
-          document.getElementById("summary").textContent = "Results unavailable";
           showError(document.getElementById("results-error"),
-            "Could not load results right now. Patient identity above is still correct. Try signing out and signing in again.");
-          return;
-        }
-        if (failed.length) {
+            "Could not load lab results right now. Patient identity above is still correct. Try signing out and signing in again.");
+        } else if (failed.length) {
           showError(document.getElementById("results-error"),
             "Some results could not be loaded: " + failed.map(function (r) { return r.row.label; }).join(", ") + ".");
         }
         if (!found.length && !failed.length) {
-          document.getElementById("summary").textContent = "No matching results on file";
           document.getElementById("results-empty").hidden = false;
-          return;
         }
 
         var labSummaries = results.slice(0, LAB_ROWS.length).map(function (r) {
@@ -321,8 +341,153 @@
 
         renderLabs(labSummaries);
         renderOther(otherSummaries);
-        renderReview(labSummaries);
+        if (failed.length === results.length) {
+          document.getElementById("summary").textContent = "Lab results unavailable";
+        }
+        // The review card waits for everything, so it never looks finished too early.
+        return clinical.then(function (c) { renderReview(labSummaries, c); });
       });
+    }
+
+    // loadClinical
+    // Requests: GET AllergyIntolerance, MedicationRequest, and Condition for the signed-in patient.
+    // Reads: every page of each search. One failed search does not stop the others.
+    // You should see: the allergies, meds, and conditions cards filled in, or an
+    // error in that card only.
+    function loadClinical(client, patientId) {
+      function search(type, prepare, render) {
+        var url = type + "?patient=" + encodeURIComponent(patientId) + "&_count=100";
+        return client.request(url, { flat: true, pageLimit: 0 })
+          .then(function (entries) {
+            return { items: prepare((entries || []).filter(function (e) { return e && e.resourceType === type; })) };
+          })
+          .catch(function (error) { console.error(type, error); return { error: error, items: [] }; })
+          .then(function (result) { render(result); return result; });
+      }
+      return Promise.all([
+        search("AllergyIntolerance", prepareAllergies, renderAllergies),
+        search("MedicationRequest", prepareMeds, renderMeds),
+        search("Condition", prepareConditions, renderConditions)
+      ]).then(function (r) { return { allergies: r[0], meds: r[1], conditions: r[2] }; });
+    }
+
+    // prepareAllergies
+    // Requests: nothing.
+    // Reads: AllergyIntolerance.code, reaction, criticality, clinicalStatus, verificationStatus.
+    // You should see: nothing directly; this feeds the allergies card.
+    function prepareAllergies(list) {
+      return list.filter(isCurrent).map(function (a) {
+        var reactions = [];
+        (a.reaction || []).forEach(function (x) {
+          (x.manifestation || []).forEach(function (m) { reactions.push(conceptText(m)); });
+        });
+        return {
+          name: conceptText(a.code) || "Substance not recorded",
+          reaction: reactions.filter(Boolean).join(", ") || "Reaction not recorded",
+          high: a.criticality === "high"
+        };
+      });
+    }
+
+    // prepareMeds
+    // Requests: nothing.
+    // Reads: MedicationRequest.status, medicationCodeableConcept (or medicationReference), authoredOn.
+    // You should see: nothing directly. Only active orders are kept, a repeated medicine
+    // shows once with its newest order, and medicines that raise bleeding risk come first.
+    function prepareMeds(list) {
+      var byName = {};
+      list.filter(function (m) { return m.status === "active"; }).forEach(function (m) {
+        var name = conceptText(m.medicationCodeableConcept) ||
+          (m.medicationReference && m.medicationReference.display) || "Medication name not recorded";
+        var date = m.authoredOn || "";
+        if (name === "Medication name not recorded") name += " (" + (m.id || "no id") + ")";
+        if (byName[name] && byName[name].date >= date) return;
+        var match = BLEEDING_MEDS.filter(function (b) { return b.names.test(name); })[0];
+        byName[name] = { name: name, date: date, risk: match ? match.type : null, rank: match ? BLEEDING_MEDS.indexOf(match) : 99 };
+      });
+      return Object.keys(byName).map(function (n) { return byName[n]; }).sort(function (a, b) {
+        return a.rank - b.rank || a.name.localeCompare(b.name);
+      });
+    }
+
+    // prepareConditions
+    // Requests: nothing.
+    // Reads: Condition.code, clinicalStatus, verificationStatus, onsetDateTime.
+    // You should see: nothing directly. Entries that are not medical problems, such as
+    // employment or legal history, are counted but not named, because a pre-op
+    // screen does not need them.
+    function prepareConditions(list) {
+      var items = list.filter(isCurrent).map(function (c) {
+        var text = conceptText(c.code) || "Condition not recorded";
+        var tag = (/\((finding|situation)\)\s*$/i.exec(text) || [])[1];
+        var medical = !tag || /history of|abnormal|body mass|obes|pregnan|implant|pacemaker|transplant/i.test(text);
+        return { name: text.replace(/\s*\((disorder|finding|situation)\)\s*$/i, ""), date: c.onsetDateTime || c.recordedDate || "", medical: medical };
+      });
+      return items.sort(function (a, b) { return b.date.localeCompare(a.date); });
+    }
+
+    // Keeps current records: not resolved or inactive, and not entered by mistake.
+    function isCurrent(r) {
+      function codes(c) { return ((c && c.coding) || []).map(function (x) { return x.code; }); }
+      var ended = ["inactive", "resolved", "remission"], wrong = ["entered-in-error", "refuted"];
+      return !codes(r.clinicalStatus).some(function (c) { return ended.indexOf(c) !== -1; }) &&
+        !codes(r.verificationStatus).some(function (c) { return wrong.indexOf(c) !== -1; });
+    }
+
+    // renderAllergies, renderMeds, renderConditions
+    // Requests: nothing.
+    // Reads: the prepared lists.
+    // You should see: one line per item. An empty list is never shown as "none".
+    function renderAllergies(result) {
+      result.items.forEach(function (a) {
+        addItem("allergy-list", a.name, a.high ? "▲ High risk" : "", a.reaction);
+      });
+      setCardStatus("allergy-status", result.error
+        ? "Could not load allergies. Check them in the EHR and with the patient."
+        : result.items.length ? "" : "No allergy records found. This does not mean the patient has no allergies. Verify with the patient.");
+    }
+    function renderMeds(result) {
+      result.items.forEach(function (m) {
+        addItem("meds-list", m.name, m.risk ? "▲ " + m.risk : "", m.date ? "Ordered " + monthYear(m.date) : "No order date");
+      });
+      document.getElementById("meds-note").hidden = !result.items.length;
+      setCardStatus("meds-status", result.error
+        ? "Could not load medications. Check them in the EHR."
+        : result.items.length ? "" : "No active medication orders found. Ask the patient what they take, including over-the-counter medicines.");
+    }
+    function renderConditions(result) {
+      var medical = result.items.filter(function (c) { return c.medical; });
+      var hidden = result.items.length - medical.length;
+      medical.forEach(function (c) {
+        addItem("conditions-list", c.name, "", c.date ? "Since " + monthYear(c.date) : "No date");
+      });
+      setCardStatus("conditions-status", result.error
+        ? "Could not load conditions. Check the history in the EHR."
+        : (medical.length ? "" : "No active medical conditions found. Review the history with the patient. ") +
+          (hidden ? hidden + " other record" + (hidden === 1 ? "" : "s") + ", such as social history, not shown here. See the EHR." : ""));
+    }
+    function addItem(listId, name, flag, detail) {
+      var li = document.createElement("li");
+      var left = document.createElement("span");
+      left.textContent = name;
+      if (flag) {
+        li.className = "flagged";
+        var f = document.createElement("span");
+        f.className = "flag";
+        f.textContent = flag;
+        left.appendChild(f);
+      }
+      var right = document.createElement("span");
+      right.className = "date";
+      right.textContent = detail;
+      li.appendChild(left);
+      li.appendChild(right);
+      document.getElementById(listId).appendChild(li);
+    }
+    function setCardStatus(id, text) {
+      var node = document.getElementById(id);
+      node.textContent = text;
+      node.hidden = !text;
     }
 
     // searchObservations
@@ -466,10 +631,10 @@
 
     // renderReview
     // Requests: nothing.
-    // Reads: the lab summaries.
-    // You should see: a highlighted list of flagged labs (with next steps),
-    // labs older than 30 days, and labs not on file. If nothing needs review, it says so.
-    function renderReview(summaries) {
+    // Reads: the lab summaries, allergies, and medications.
+    // You should see: a highlighted list of flagged labs (with next steps), medicines that
+    // raise bleeding risk, allergies to confirm, labs older than 30 days, and labs not on file.
+    function renderReview(summaries, clinical) {
       var list = document.getElementById("review-list");
       var card = document.getElementById("review-card");
       var staleNames = [], missingNames = [], failedNames = [];
@@ -489,6 +654,26 @@
         if (s.info.stale) staleNames.push(s.row.label);
       });
 
+      var risky = clinical.meds.items.filter(function (m) { return m.risk; });
+      if (risky.length) {
+        // One group per type, such as "aspirin, clopidogrel (antiplatelet)".
+        var groups = BLEEDING_MEDS.map(function (b) {
+          var names = risky.filter(function (m) { return m.risk === b.type; }).map(function (m) { return shortDrugName(m.name); });
+          return names.length ? names.join(", ") + " (" + (b.type === "NSAID" ? b.type : b.type.toLowerCase()) + ")" : "";
+        }).filter(Boolean);
+        addReviewLine(list, "Bleeding risk: ", groups.join("; ") + ". Confirm the last dose and the plan with surgery and anesthesia.");
+      }
+      var highAllergies = clinical.allergies.items.filter(function (a) { return a.high; });
+      if (highAllergies.length) {
+        addReviewLine(list, "High-risk allergy: ", highAllergies.map(function (a) { return a.name; }).join(", ") + ". Tell the whole team.");
+      }
+      if (!clinical.allergies.error && !clinical.allergies.items.length) {
+        addReviewLine(list, "Allergies: ", "no records found. Verify with the patient.");
+      }
+      if (clinical.allergies.error) failedNames.push("Allergies");
+      if (clinical.meds.error) failedNames.push("Active meds");
+      if (clinical.conditions.error) failedNames.push("Conditions");
+
       if (staleNames.length) {
         addReviewLine(list, "Older than " + STALE_DAYS + " days: ", staleNames.join(", ") + ". Confirm whether repeat labs are needed.");
       }
@@ -501,7 +686,7 @@
       if (!list.children.length) {
         card.classList.add("clear");
         document.getElementById("review-heading").textContent = "✓ Review before surgery";
-        addReviewLine(list, "", "No pre-op lab flags. All labs on file are within review thresholds and recent.");
+        addReviewLine(list, "", "Nothing flagged. Labs on file are recent and within review thresholds, and no listed medicine raises bleeding risk.");
       }
       card.hidden = false;
     }
@@ -593,6 +778,24 @@
     }
 
     // ---- Small helpers ----
+
+    // The readable name of a coded value: its text, or the first coding with a display.
+    function conceptText(c) {
+      if (!c) return "";
+      if (c.text) return c.text;
+      var named = (c.coding || []).filter(function (x) { return x.display; })[0];
+      return named ? named.display : "";
+    }
+    // "Clopidogrel 75 MG Oral Tablet" → "clopidogrel"
+    function shortDrugName(name) {
+      return name.replace(/^\d+\s*HR\s+/i, "").split(/\s+\d/)[0].toLowerCase();
+    }
+    // "2023-09-29" → "Sep 2023". A bare year stays a year.
+    function monthYear(raw) {
+      if (/^\d{4}$/.test(raw)) return raw;
+      var d = new Date(/^\d{4}-\d{2}(-\d{2})?$/.test(raw) ? raw + (raw.length === 7 ? "-01" : "") + "T00:00:00" : raw);
+      return isNaN(d.getTime()) ? raw : d.toLocaleDateString(undefined, { year: "numeric", month: "short" });
+    }
 
     // Newest Observation by effectiveDateTime, then effectivePeriod.start, then issued.
     function mostRecent(observations) {
