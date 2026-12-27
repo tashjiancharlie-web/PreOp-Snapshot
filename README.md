@@ -14,7 +14,7 @@ Built by Charlie Tashjian, BSN, RN, for the HL7 Break the Code Fall 2026 FHIR Ap
 You don't need an account, a client secret, or any settings. The app is already set up to use the SMART Health IT R4 sandbox with a **patient standalone launch**.
 
 1. Open https://tashjiancharlie-web.github.io/PreOp-Snapshot/launch.html. It sends you to the sandbox's **Patient Login** page.
-2. In the **Patient** list, choose **Mr. Bret Abdul Hayes**. There are two similar names, so pick the one that starts with "Mr."
+2. In the **Patient** list, keep **Mr. Bret Abdul Hayes**, who is already selected. The list shows only the eight sandbox patients who have pre-op labs.
 3. Leave the password as it is. The sandbox accepts any password.
 4. Click **Login**, then click **Approve**.
 5. The sandbox sends you back to the app, which loads the snapshot.

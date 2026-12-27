@@ -13,13 +13,13 @@
     <p id="error"></p>
   </main>
   <script>
-    // Patient standalone against the SMART Health IT R4 sandbox.
-    // The sandbox reads the "/sim/..." segment and shows a patient login
-    // because the launch type is patient-standalone (the 3 below).
-    // A different iss on the query string wins, so the SMART Launcher can
-    // still start this same page.
+    // Patient standalone against the SMART Health IT R4 sandbox (the 3 below).
+    // A different iss on the query string wins, so the SMART Launcher still works.
+    // Only list sandbox patients who have labs, so nobody opens an empty chart.
+    var patients = "2a89ee40-606f-4df2-9e77-80aeb1304f4f,dbf9798e-4b52-4cd9-a9eb-ec36149c859a,ba18818d-faef-44cd-9744-b12d8973d402,d67a0cff-8f7e-46f7-bb99-577a6623e59a,"
+      + "43b6ae50-2cca-4934-ad38-282f8934b770,018f428e-34f6-4707-8009-5ad742f901e7,63731047-b5a9-4b05-a14b-8cf6507efc98,d39173c2-7dc5-4a08-aba0-3f14f6b70d94";
     var launchOptions = [
-      3, "", "", "AUTO",
+      3, patients, "", "AUTO",
       0, 0, 0,
       "", "", "", "", "", "", "",
       0, 1, ""
